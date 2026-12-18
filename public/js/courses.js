@@ -11,6 +11,7 @@
   let activeTab = 'common'; // 'common' | 'team1' | 'team2' | 'team3'
   let manualAisleSelected = false;
   let manualCommonAisleSelected = false;
+  let draggedItemId = null;
 
   // DOM elements
   const tabsBar = document.getElementById('tabs-bar');
@@ -238,10 +239,9 @@
           return a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' });
         });
 
-      if (aisleItems.length === 0) return;
-
       const group = document.createElement('div');
-      group.className = 'aisle-group';
+      group.className = `aisle-group ${aisleItems.length === 0 ? 'is-empty' : ''}`;
+      group.dataset.aisleId = aisle.id;
 
       const header = document.createElement('div');
       header.className = 'aisle-header';
@@ -251,10 +251,18 @@
       `;
       group.appendChild(header);
 
-      aisleItems.forEach(item => {
-        group.appendChild(createGroceryRow(item, true));
-      });
+      if (aisleItems.length === 0) {
+        const hint = document.createElement('div');
+        hint.className = 'aisle-drop-hint';
+        hint.textContent = 'Déposer ici pour déplacer dans ce rayon';
+        group.appendChild(hint);
+      } else {
+        aisleItems.forEach(item => {
+          group.appendChild(createGroceryRow(item, true));
+        });
+      }
 
+      attachAisleDropEvents(group, aisle.id);
       commonAislesContainer.appendChild(group);
     });
   }
@@ -285,10 +293,9 @@
         .filter(i => i.aisle === aisle.id)
         .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
 
-      if (aisleItems.length === 0) return;
-
       const group = document.createElement('div');
-      group.className = 'aisle-group';
+      group.className = `aisle-group ${aisleItems.length === 0 ? 'is-empty' : ''}`;
+      group.dataset.aisleId = aisle.id;
 
       const header = document.createElement('div');
       header.className = 'aisle-header';
@@ -298,21 +305,96 @@
       `;
       group.appendChild(header);
 
-      aisleItems.forEach(item => {
-        group.appendChild(createGroceryRow(item, false));
-      });
+      if (aisleItems.length === 0) {
+        const hint = document.createElement('div');
+        hint.className = 'aisle-drop-hint';
+        hint.textContent = 'Déposer ici pour déplacer dans ce rayon';
+        group.appendChild(hint);
+      } else {
+        aisleItems.forEach(item => {
+          group.appendChild(createGroceryRow(item, false));
+        });
+      }
 
+      attachAisleDropEvents(group, aisle.id);
       teamItemsContainer.appendChild(group);
     });
+  }
+
+  function attachAisleDropEvents(group, aisleId) {
+    group.addEventListener('dragover', (e) => {
+      if (!draggedItemId) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      group.classList.add('drag-over');
+    });
+
+    group.addEventListener('dragenter', (e) => {
+      if (!draggedItemId) return;
+      e.preventDefault();
+      group.classList.add('drag-over');
+    });
+
+    group.addEventListener('dragleave', (e) => {
+      if (!group.contains(e.relatedTarget)) {
+        group.classList.remove('drag-over');
+      }
+    });
+
+    group.addEventListener('drop', (e) => {
+      e.preventDefault();
+      group.classList.remove('drag-over');
+      const itemId = e.dataTransfer.getData('text/plain') || draggedItemId;
+      endDragVisuals();
+      if (itemId) {
+        moveItemToAisle(itemId, aisleId);
+      }
+    });
+  }
+
+  function endDragVisuals() {
+    draggedItemId = null;
+    document.body.classList.remove('is-dragging-grocery');
+    document.querySelectorAll('.grocery-row.is-dragging').forEach(el => el.classList.remove('is-dragging'));
+    document.querySelectorAll('.aisle-group.drag-over').forEach(el => el.classList.remove('drag-over'));
+  }
+
+  async function moveItemToAisle(itemId, targetAisleId) {
+    const item = state.items.find(i => i.id === itemId);
+    if (!item || item.aisle === targetAisleId) return;
+
+    const prevAisle = item.aisle;
+    item.aisle = targetAisleId;
+    renderAll();
+
+    const aisleObj = state.aisles.find(a => a.id === targetAisleId);
+    const aisleLabel = aisleObj ? aisleObj.label : targetAisleId;
+
+    try {
+      const res = await fetch(`/api/courses/items/${itemId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aisle: targetAisleId })
+      });
+      if (!res.ok) throw new Error();
+      showToast(`📦 "${item.name}" déplacé dans ${aisleLabel}`);
+    } catch {
+      item.aisle = prevAisle;
+      renderAll();
+      showToast('Erreur lors du déplacement.');
+    }
   }
 
   function createGroceryRow(item, showTeamBadge) {
     const row = document.createElement('div');
     row.className = `grocery-row ${item.checked ? 'is-checked' : ''}`;
+    row.draggable = true;
+    row.dataset.itemId = item.id;
 
     const team = getTeamById(item.teamId);
 
     row.innerHTML = `
+      <span class="drag-handle" title="Glisser pour changer de rayon">⋮⋮</span>
       <button type="button" class="check-btn ${item.checked ? 'checked' : ''}" title="${item.checked ? 'Décocher' : 'Marquer comme acheté'}">
         ${item.checked ? '✓' : ''}
       </button>
@@ -329,6 +411,58 @@
 
     row.querySelector('.check-btn').addEventListener('click', () => toggleItemChecked(item));
     row.querySelector('.btn-icon-del').addEventListener('click', () => confirmDeleteItem(item));
+
+    // Desktop HTML5 Drag & Drop
+    row.addEventListener('dragstart', (e) => {
+      draggedItemId = item.id;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', item.id);
+      requestAnimationFrame(() => {
+        row.classList.add('is-dragging');
+        document.body.classList.add('is-dragging-grocery');
+      });
+    });
+
+    row.addEventListener('dragend', () => {
+      endDragVisuals();
+    });
+
+    // Mobile Touch Drag & Drop on handle
+    const handle = row.querySelector('.drag-handle');
+    let touchTargetAisle = null;
+
+    handle.addEventListener('touchstart', (e) => {
+      draggedItemId = item.id;
+      touchTargetAisle = null;
+      row.classList.add('is-dragging');
+      document.body.classList.add('is-dragging-grocery');
+    }, { passive: true });
+
+    handle.addEventListener('touchmove', (e) => {
+      if (!draggedItemId) return;
+      e.preventDefault();
+      const touch = e.touches[0];
+      const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+      const group = elUnder ? elUnder.closest('.aisle-group') : null;
+
+      document.querySelectorAll('.aisle-group.drag-over').forEach(g => g.classList.remove('drag-over'));
+      if (group && group.dataset.aisleId) {
+        group.classList.add('drag-over');
+        touchTargetAisle = group.dataset.aisleId;
+      } else {
+        touchTargetAisle = null;
+      }
+    }, { passive: false });
+
+    handle.addEventListener('touchend', () => {
+      const target = touchTargetAisle;
+      const itemId = draggedItemId;
+      endDragVisuals();
+      touchTargetAisle = null;
+      if (itemId && target) {
+        moveItemToAisle(itemId, target);
+      }
+    });
 
     return row;
   }
@@ -735,7 +869,7 @@
 
   // Periodic sync while shopping
   setInterval(() => {
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState === 'visible' && !draggedItemId) {
       loadCourses();
     }
   }, 10000);
