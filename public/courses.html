@@ -517,6 +517,29 @@
         <div id="team-items-container"></div>
       </section>
     </main>
+
+    <!-- Duplicate Product Modal -->
+    <div class="modal-overlay" id="duplicate-modal">
+      <div class="modal-card">
+        <span class="modal-icon">🛒</span>
+        <h2 class="modal-title" style="font-size: 1.55rem;">Produit déjà dans la liste</h2>
+        <p class="modal-desc" id="dup-modal-desc" style="margin-bottom: 1rem;"></p>
+
+        <div id="dup-preview-box" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: var(--radius-md); padding: 0.9rem 1rem; margin-bottom: 1.35rem; text-align: left; font-size: 0.9rem;"></div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+          <button type="button" id="btn-dup-merge" class="btn btn-gold btn-full">
+            ➕ Additionner les quantités
+          </button>
+          <button type="button" id="btn-dup-keep-one" class="btn btn-primary btn-full">
+            1️⃣ N'en garder qu'un seul
+          </button>
+          <button type="button" id="btn-dup-add-separate" class="btn btn-secondary btn-sm btn-full">
+            Ajouter séparément quand même
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="/js/snow.js"></script>

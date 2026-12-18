@@ -50,6 +50,14 @@
   const btnConfirmBulk = document.getElementById('btn-confirm-bulk-courses');
   const btnCancelBulk = document.getElementById('btn-cancel-bulk-courses');
 
+  // Duplicate modal elements
+  const duplicateModal = document.getElementById('duplicate-modal');
+  const dupModalDesc = document.getElementById('dup-modal-desc');
+  const dupPreviewBox = document.getElementById('dup-preview-box');
+  const btnDupMerge = document.getElementById('btn-dup-merge');
+  const btnDupKeepOne = document.getElementById('btn-dup-keep-one');
+  const btnDupAddSeparate = document.getElementById('btn-dup-add-separate');
+
   // Keyword dictionary for automatic French aisle detection
   const AISLE_KEYWORDS = {
     fruits_legumes: [
@@ -385,8 +393,138 @@
     manualCommonAisleSelected = true;
   });
 
+  function parseQty(q) {
+    const clean = (q || '').trim();
+    if (!clean) return null;
+    const match = clean.match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+    if (!match) return null;
+    return {
+      num: parseFloat(match[1].replace(',', '.')),
+      unit: match[2].trim()
+    };
+  }
+
+  function mergeQuantities(q1, q2) {
+    const a = (q1 || '').trim();
+    const b = (q2 || '').trim();
+    if (!a && !b) return '2';
+    if (!a) return b;
+    if (!b) return a;
+
+    const p1 = parseQty(a);
+    const p2 = parseQty(b);
+    if (p1 && p2) {
+      const u1 = normalizeText(p1.unit).replace(/s$/, '');
+      const u2 = normalizeText(p2.unit).replace(/s$/, '');
+      if (u1 === u2) {
+        const sum = Math.round((p1.num + p2.num) * 100) / 100;
+        const unit = p1.unit || p2.unit;
+        return unit ? `${sum} ${unit}` : `${sum}`;
+      }
+    }
+    return `${a} + ${b}`;
+  }
+
+  async function postSingleItem(payload, onClear) {
+    try {
+      const res = await fetch('/api/courses/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'ajout");
+
+      state.items.push(...data.items);
+      onClear();
+      renderAll();
+      showToast(`✅ "${payload.name}" ajouté !`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  function submitWithDuplicateCheck(payload, onClear) {
+    const normNew = normalizeText(payload.name);
+    const existing = state.items.find(i => normalizeText(i.name) === normNew);
+
+    if (!existing) {
+      return postSingleItem(payload, onClear);
+    }
+
+    const existingTeam = getTeamById(existing.teamId);
+    const newTeam = getTeamById(payload.teamId);
+    const mergedQty = mergeQuantities(existing.quantity, payload.quantity);
+
+    dupModalDesc.innerHTML = `<strong>${escapeHtml(existing.name)}</strong> est déjà présent dans la liste.`;
+    dupPreviewBox.innerHTML = `
+      <div style="margin-bottom: 0.45rem;">
+        <span style="color: var(--text-muted);">Déjà dans la liste :</span>
+        <strong style="color: #fff;">${escapeHtml(existing.quantity || '1')}</strong>
+        <span style="color: var(--text-secondary);">(${escapeHtml(existingTeam.name)})</span>
+      </div>
+      <div style="margin-bottom: 0.45rem;">
+        <span style="color: var(--text-muted);">Nouvel ajout :</span>
+        <strong style="color: #fff;">${escapeHtml(payload.quantity || '1')}</strong>
+        <span style="color: var(--text-secondary);">(${escapeHtml(newTeam.name)})</span>
+      </div>
+      <div style="padding-top: 0.45rem; border-top: 1px solid rgba(255,255,255,0.08); color: var(--gold-300);">
+        Si vous additionnez : <strong>${escapeHtml(mergedQty)}</strong>
+      </div>
+    `;
+
+    btnDupMerge.onclick = async () => {
+      duplicateModal.classList.remove('active');
+      let mergedNote = existing.note || '';
+      if (payload.note && !mergedNote.includes(payload.note)) {
+        mergedNote = mergedNote ? `${mergedNote} • ${payload.note}` : payload.note;
+      }
+      if (existing.teamId !== payload.teamId) {
+        const tag = `${newTeam.name}`;
+        if (!mergedNote.includes(tag)) {
+          mergedNote = mergedNote ? `${mergedNote} • + ${tag}` : `+ ${tag}`;
+        }
+      }
+
+      try {
+        const res = await fetch(`/api/courses/items/${existing.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            quantity: mergedQty,
+            note: mergedNote,
+            checked: false
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erreur lors de la fusion');
+
+        const idx = state.items.findIndex(i => i.id === existing.id);
+        if (idx !== -1) state.items[idx] = data.item;
+        onClear();
+        renderAll();
+        showToast(`➕ Quantité mise à jour : ${existing.name} (${mergedQty})`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+
+    btnDupKeepOne.onclick = () => {
+      duplicateModal.classList.remove('active');
+      onClear();
+      showToast(`👍 Un seul "${existing.name}" conservé.`);
+    };
+
+    btnDupAddSeparate.onclick = () => {
+      duplicateModal.classList.remove('active');
+      postSingleItem(payload, onClear);
+    };
+
+    duplicateModal.classList.add('active');
+  }
+
   // Direct add from common list
-  commonAddForm.addEventListener('submit', async (e) => {
+  commonAddForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const name = commonItemName.value.trim();
     if (!name) return;
@@ -399,29 +537,16 @@
       note: ''
     };
 
-    try {
-      const res = await fetch('/api/courses/items', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erreur lors de l'ajout");
-
-      state.items.push(...data.items);
+    submitWithDuplicateCheck(payload, () => {
       commonItemName.value = '';
       commonItemQty.value = '';
       manualCommonAisleSelected = false;
       commonItemName.focus();
-      renderAll();
-      showToast(`✅ "${name}" ajouté !`);
-    } catch (err) {
-      showToast(err.message);
-    }
+    });
   });
 
   // Single item submit
-  addItemForm.addEventListener('submit', async (e) => {
+  addItemForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const name = itemNameInput.value.trim();
     if (!name) return;
@@ -434,26 +559,13 @@
       note: itemNoteInput.value.trim()
     };
 
-    try {
-      const res = await fetch('/api/courses/items', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erreur lors de l'ajout");
-
-      state.items.push(...data.items);
+    submitWithDuplicateCheck(payload, () => {
       itemNameInput.value = '';
       itemQtyInput.value = '';
       itemNoteInput.value = '';
       manualAisleSelected = false;
       itemNameInput.focus();
-      renderAll();
-      showToast(`✅ "${name}" ajouté !`);
-    } catch (err) {
-      showToast(err.message);
-    }
+    });
   });
 
   // Bulk paste handlers
