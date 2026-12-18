@@ -10,11 +10,18 @@
 
   let activeTab = 'common'; // 'common' | 'team1' | 'team2' | 'team3'
   let manualAisleSelected = false;
+  let manualCommonAisleSelected = false;
 
   // DOM elements
   const tabsBar = document.getElementById('tabs-bar');
   const viewCommon = document.getElementById('view-common');
   const viewTeam = document.getElementById('view-team');
+
+  const commonAddForm = document.getElementById('common-add-form');
+  const commonItemName = document.getElementById('common-item-name');
+  const commonItemQty = document.getElementById('common-item-qty');
+  const commonItemAisle = document.getElementById('common-item-aisle');
+  const commonItemTeam = document.getElementById('common-item-team');
 
   const progressLabel = document.getElementById('courses-progress-label');
   const progressFill = document.getElementById('courses-progress-fill');
@@ -138,12 +145,14 @@
   }
 
   function populateAisleSelect() {
-    if (itemAisleSelect.options.length > 0) return;
-    state.aisles.forEach(a => {
-      const opt = document.createElement('option');
-      opt.value = a.id;
-      opt.textContent = a.label;
-      itemAisleSelect.appendChild(opt);
+    [itemAisleSelect, commonItemAisle].forEach(selectEl => {
+      if (!selectEl || selectEl.options.length > 0) return;
+      state.aisles.forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a.id;
+        opt.textContent = a.label;
+        selectEl.appendChild(opt);
+      });
     });
   }
 
@@ -171,6 +180,9 @@
   }
 
   function getTeamById(teamId) {
+    if (teamId === 'common') {
+      return { id: 'common', name: '🤝 Commun', members: [] };
+    }
     return state.teams.find(t => t.id === teamId) || { id: teamId, name: teamId, members: [] };
   }
 
@@ -360,6 +372,52 @@
 
   itemAisleSelect.addEventListener('change', () => {
     manualAisleSelected = true;
+  });
+
+  // Auto-detect aisle for common add form
+  commonItemName.addEventListener('input', () => {
+    if (!manualCommonAisleSelected) {
+      commonItemAisle.value = detectAisle(commonItemName.value);
+    }
+  });
+
+  commonItemAisle.addEventListener('change', () => {
+    manualCommonAisleSelected = true;
+  });
+
+  // Direct add from common list
+  commonAddForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = commonItemName.value.trim();
+    if (!name) return;
+
+    const payload = {
+      teamId: commonItemTeam.value || 'common',
+      name,
+      quantity: commonItemQty.value.trim(),
+      aisle: commonItemAisle.value,
+      note: ''
+    };
+
+    try {
+      const res = await fetch('/api/courses/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'ajout");
+
+      state.items.push(...data.items);
+      commonItemName.value = '';
+      commonItemQty.value = '';
+      manualCommonAisleSelected = false;
+      commonItemName.focus();
+      renderAll();
+      showToast(`✅ "${name}" ajouté !`);
+    } catch (err) {
+      showToast(err.message);
+    }
   });
 
   // Single item submit

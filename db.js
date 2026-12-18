@@ -609,7 +609,7 @@ export const GROCERY_AISLES = [
 ];
 
 const GROCERY_KV_KEY = 'diner:treffort:courses';
-const VALID_TEAM_IDS = new Set(DINER_TEAMS.map(t => t.id));
+const VALID_TEAM_IDS = new Set(['common', ...DINER_TEAMS.map(t => t.id)]);
 const VALID_AISLE_IDS = new Set(GROCERY_AISLES.map(a => a.id));
 
 function normalizeGroceryRow(row) {
