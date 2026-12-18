@@ -58,6 +58,12 @@
   const btnDupKeepOne = document.getElementById('btn-dup-keep-one');
   const btnDupAddSeparate = document.getElementById('btn-dup-add-separate');
 
+  // Delete modal elements
+  const deleteModal = document.getElementById('delete-modal');
+  const delModalDesc = document.getElementById('del-modal-desc');
+  const btnDelCancel = document.getElementById('btn-del-cancel');
+  const btnDelConfirm = document.getElementById('btn-del-confirm');
+
   // Keyword dictionary for automatic French aisle detection
   const AISLE_KEYWORDS = {
     fruits_legumes: [
@@ -322,9 +328,25 @@
     `;
 
     row.querySelector('.check-btn').addEventListener('click', () => toggleItemChecked(item));
-    row.querySelector('.btn-icon-del').addEventListener('click', () => deleteItem(item.id));
+    row.querySelector('.btn-icon-del').addEventListener('click', () => confirmDeleteItem(item));
 
     return row;
+  }
+
+  function confirmDeleteItem(item) {
+    const qtyText = item.quantity ? ` (${escapeHtml(item.quantity)})` : '';
+    delModalDesc.innerHTML = `Voulez-vous vraiment supprimer <strong style="color: #fff;">${escapeHtml(item.name)}${qtyText}</strong> de la liste ?`;
+
+    btnDelCancel.onclick = () => {
+      deleteModal.classList.remove('active');
+    };
+
+    btnDelConfirm.onclick = () => {
+      deleteModal.classList.remove('active');
+      deleteItem(item.id);
+    };
+
+    deleteModal.classList.add('active');
   }
 
   async function toggleItemChecked(item) {
