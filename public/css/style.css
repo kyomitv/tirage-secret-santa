@@ -713,3 +713,62 @@ body {
     box-shadow: 0 0 35px rgba(245, 158, 11, 0.45);
   }
 }
+
+/* Global Mobile Responsive */
+@media (max-width: 640px) {
+  .app-container {
+    padding: 1.5rem 0.75rem 3rem;
+  }
+
+  .app-header {
+    margin-bottom: 1.5rem;
+  }
+
+  .brand-badge {
+    font-size: 0.74rem;
+    padding: 0.3rem 0.75rem;
+  }
+
+  .app-subtitle {
+    font-size: 0.95rem;
+  }
+
+  .glass-panel {
+    padding: 1.15rem 0.95rem;
+    border-radius: var(--radius-lg);
+  }
+
+  .form-input, .form-textarea {
+    font-size: 16px;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .participant-input-wrapper {
+    flex-direction: column;
+  }
+
+  .share-input-group {
+    flex-direction: column;
+  }
+
+  .cards-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0.85rem;
+  }
+
+  .envelope-card {
+    padding: 1.25rem 0.85rem;
+  }
+
+  .modal-card {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .toast {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    justify-content: center;
+    text-align: center;
+  }
+}
