@@ -1,0 +1,552 @@
+/**
+ * Un Dîner Presque Parfait — Shared Grocery List Logic
+ */
+(() => {
+  let state = {
+    teams: [],
+    aisles: [],
+    items: []
+  };
+
+  let activeTab = 'common'; // 'common' | 'team1' | 'team2' | 'team3'
+  let manualAisleSelected = false;
+
+  // DOM elements
+  const tabsBar = document.getElementById('tabs-bar');
+  const viewCommon = document.getElementById('view-common');
+  const viewTeam = document.getElementById('view-team');
+
+  const progressLabel = document.getElementById('courses-progress-label');
+  const progressFill = document.getElementById('courses-progress-fill');
+  const filterTeamSelect = document.getElementById('filter-team-select');
+  const toggleHideChecked = document.getElementById('toggle-hide-checked');
+  const btnCopyCommon = document.getElementById('btn-copy-common');
+  const btnUncheckAll = document.getElementById('btn-uncheck-all');
+  const commonAislesContainer = document.getElementById('common-aisles-container');
+
+  // Team view elements
+  const teamBannerSubtitle = document.getElementById('team-banner-subtitle');
+  const teamBannerTitle = document.getElementById('team-banner-title');
+  const teamBannerMembers = document.getElementById('team-banner-members');
+  const addItemForm = document.getElementById('add-item-form');
+  const itemNameInput = document.getElementById('item-name-input');
+  const itemQtyInput = document.getElementById('item-qty-input');
+  const itemAisleSelect = document.getElementById('item-aisle-select');
+  const itemNoteInput = document.getElementById('item-note-input');
+  const teamItemsSummary = document.getElementById('team-items-summary');
+  const teamItemsContainer = document.getElementById('team-items-container');
+
+  // Bulk paste elements
+  const btnToggleBulk = document.getElementById('btn-toggle-bulk-courses');
+  const bulkBox = document.getElementById('bulk-courses-box');
+  const bulkTextarea = document.getElementById('bulk-courses-textarea');
+  const btnConfirmBulk = document.getElementById('btn-confirm-bulk-courses');
+  const btnCancelBulk = document.getElementById('btn-cancel-bulk-courses');
+
+  // Keyword dictionary for automatic French aisle detection
+  const AISLE_KEYWORDS = {
+    fruits_legumes: [
+      'pomme', 'poire', 'banane', 'citron', 'orange', 'fraise', 'framboise', 'mangue', 'avocat',
+      'tomate', 'carotte', 'oignon', 'ail', 'echalote', 'échalote', 'patate', 'pomme de terre',
+      'salade', 'roquette', 'mache', 'mâche', 'epinard', 'épinard', 'courgette', 'aubergine',
+      'poivron', 'champignon', 'brocoli', 'chou', 'poireau', 'celeri', 'céleri', 'radis',
+      'concombre', 'persil', 'coriandre', 'basilic', 'ciboulette', 'menthe', 'thym', 'romarin',
+      'fruit', 'legume', 'légume', 'herbe', 'gingembre', 'courge', 'potimarron', 'butternut',
+      'endive', 'haricot vert', 'asperge', 'raisin', 'clémentine', 'mandarine', 'kiwi', 'grenade'
+    ],
+    boucherie: [
+      'poulet', 'boeuf', 'bœuf', 'steak', 'entrecote', 'entrecôte', 'bavette', 'porc', 'veau',
+      'agneau', 'canard', 'magret', 'foie gras', 'dinde', 'chapon', 'jambon', 'lardon', 'bacon',
+      'saucisse', 'chipolata', 'merguez', 'chorizo', 'saucisson', 'pate', 'pâté', 'terrine',
+      'rôti', 'roti', 'viande', 'escalope', 'cuisse', 'aiguillette', 'carpaccio', 'boudin', 'rillettes'
+    ],
+    poissonnerie: [
+      'saumon', 'thon', 'cabillaud', 'colin', 'dorade', 'daurade', 'bar', 'loup', 'truite',
+      'crevette', 'gambas', 'saint-jacques', 'st jacques', 'noix de saint', 'huitre', 'huître',
+      'moule', 'calamar', 'poulpe', 'crabe', 'homard', 'langoustine', 'poisson', 'tarama',
+      'oeuf de lump', 'œuf de lump', 'caviar', 'sardine', 'maquereau', 'anchois', 'bulot', 'bigorneau'
+    ],
+    cremerie: [
+      'lait', 'beurre', 'creme', 'crème', 'mascarpone', 'ricotta', 'mozzarella', 'burrata',
+      'parmesan', 'comte', 'comté', 'gruyere', 'gruyère', 'emmental', 'chevre', 'chèvre',
+      'roquefort', 'brie', 'camembert', 'reblochon', 'raclette', 'fromage', 'yaourt', 'oeuf',
+      'œuf', 'oeufs', 'œufs', 'chantilly', 'fromage blanc', 'faisselle', 'feta', 'fêta', 'cheddar'
+    ],
+    boulangerie: [
+      'pain', 'baguette', 'brioche', 'croissant', 'pain de mie', 'blinis', 'toast', 'bun',
+      'pate feuilletee', 'pâte feuilletée', 'pate brisee', 'pâte brisée', 'pate sablee', 'pâte sablée',
+      'gateau', 'gâteau', 'tarte', 'buche', 'bûche', 'galette', 'macaron', 'viennoiserie', 'focaccia'
+    ],
+    epicerie_salee: [
+      'pates', 'pâtes', 'riz', 'semoule', 'quinoa', 'lentille', 'pois chiche', 'farine', 'maizena',
+      'huile', 'vinaigre', 'sel', 'poivre', 'epice', 'épice', 'curry', 'paprika', 'cumin', 'muscade',
+      'moutarde', 'mayonnaise', 'ketchup', 'sauce soja', 'bouillon', 'conserve', 'olive', 'cornichon',
+      'capre', 'câpre', 'chips', 'noix', 'noisette', 'amande', 'pistache', 'cajou', 'biscuit apéro',
+      'apero', 'apéro', 'crackers', 'pesto', 'concentre de tomate', 'sauce tomate', 'miel', 'chapelure'
+    ],
+    epicerie_sucree: [
+      'sucre', 'chocolat', 'cacao', 'nutella', 'confiture', 'cafe', 'café', 'the', 'thé', 'tisane',
+      'infusion', 'biscuit', 'speculoos', 'spéculoos', 'boudoir', 'vanille', 'levure', 'pepites',
+      'pépites', 'caramel', 'sirop', 'cereales', 'céréales', 'compote', 'praline', 'praliné', 'bonbon'
+    ],
+    surgeles: [
+      'surgele', 'surgelé', 'glace', 'sorbet', 'frite', 'petits pois', 'picard', 'glacon', 'glaçon'
+    ],
+    boissons: [
+      'eau', 'coca', 'soda', 'jus', 'limonade', 'tonic', 'schweppes', 'perrier', 'badoit',
+      'vin', 'champagne', 'prosecco', 'cremant', 'crémant', 'biere', 'bière', 'cidre', 'rhum',
+      'vodka', 'gin', 'whisky', 'ricard', 'pastis', 'aperol', 'spritz', 'liqueur', 'bouteille', 'alcool'
+    ],
+    divers: [
+      'sopalin', 'essuie-tout', 'papier toilette', 'pq', 'serviette', 'nappe', 'sac poubelle',
+      'aluminium', 'film alimentaire', 'papier cuisson', 'sulfuris', 'eponge', 'éponge',
+      'liquide vaisselle', 'lave-vaisselle', 'bougie', 'charbon', 'allumette'
+    ]
+  };
+
+  function normalizeText(str) {
+    return str
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function detectAisle(name) {
+    const clean = normalizeText(name);
+    if (!clean) return 'divers';
+    for (const [aisleId, keywords] of Object.entries(AISLE_KEYWORDS)) {
+      for (const kw of keywords) {
+        const cleanKw = normalizeText(kw);
+        if (clean.includes(cleanKw)) {
+          return aisleId;
+        }
+      }
+    }
+    return 'divers';
+  }
+
+  async function loadCourses() {
+    try {
+      const res = await fetch('/api/courses');
+      if (!res.ok) throw new Error('Erreur de chargement');
+      state = await res.json();
+      populateAisleSelect();
+      renderAll();
+    } catch (err) {
+      showToast(err.message || 'Impossible de charger les courses.');
+    }
+  }
+
+  function populateAisleSelect() {
+    if (itemAisleSelect.options.length > 0) return;
+    state.aisles.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a.id;
+      opt.textContent = a.label;
+      itemAisleSelect.appendChild(opt);
+    });
+  }
+
+  function renderAll() {
+    updateTabCounts();
+    if (activeTab === 'common') {
+      viewCommon.style.display = 'block';
+      viewTeam.style.display = 'none';
+      renderCommonView();
+    } else {
+      viewCommon.style.display = 'none';
+      viewTeam.style.display = 'block';
+      renderTeamView(activeTab);
+    }
+  }
+
+  function updateTabCounts() {
+    const total = state.items.length;
+    document.getElementById('tab-count-common').textContent = `${total} article${total > 1 ? 's' : ''}`;
+    ['team1', 'team2', 'team3'].forEach(tid => {
+      const count = state.items.filter(i => i.teamId === tid).length;
+      const el = document.getElementById(`tab-count-${tid}`);
+      if (el) el.textContent = `${count} article${count > 1 ? 's' : ''}`;
+    });
+  }
+
+  function getTeamById(teamId) {
+    return state.teams.find(t => t.id === teamId) || { id: teamId, name: teamId, members: [] };
+  }
+
+  function renderCommonView() {
+    const filterTeam = filterTeamSelect.value;
+    const hideChecked = toggleHideChecked.checked;
+
+    const totalAll = state.items.length;
+    const checkedAll = state.items.filter(i => i.checked).length;
+    const pct = totalAll > 0 ? Math.round((checkedAll / totalAll) * 100) : 0;
+
+    progressLabel.textContent = `${checkedAll} / ${totalAll} dans le caddie (${pct}%)`;
+    progressFill.style.width = `${pct}%`;
+
+    const visibleItems = state.items.filter(item => {
+      if (filterTeam !== 'all' && item.teamId !== filterTeam) return false;
+      if (hideChecked && item.checked) return false;
+      return true;
+    });
+
+    commonAislesContainer.innerHTML = '';
+
+    if (visibleItems.length === 0) {
+      commonAislesContainer.innerHTML = `
+        <div class="empty-state">
+          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🛒</div>
+          <p style="font-weight: 600; color: #fff; margin-bottom: 0.25rem;">Aucun article à afficher</p>
+          <p style="font-size: 0.88rem;">Sélectionnez une équipe ci-dessus pour commencer à ajouter des courses !</p>
+        </div>
+      `;
+      return;
+    }
+
+    state.aisles.forEach(aisle => {
+      const aisleItems = visibleItems
+        .filter(i => i.aisle === aisle.id)
+        .sort((a, b) => {
+          if (a.checked !== b.checked) return a.checked ? 1 : -1;
+          return a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' });
+        });
+
+      if (aisleItems.length === 0) return;
+
+      const group = document.createElement('div');
+      group.className = 'aisle-group';
+
+      const header = document.createElement('div');
+      header.className = 'aisle-header';
+      header.innerHTML = `
+        <span>${escapeHtml(aisle.label)}</span>
+        <span class="aisle-count">${aisleItems.length}</span>
+      `;
+      group.appendChild(header);
+
+      aisleItems.forEach(item => {
+        group.appendChild(createGroceryRow(item, true));
+      });
+
+      commonAislesContainer.appendChild(group);
+    });
+  }
+
+  function renderTeamView(teamId) {
+    const team = getTeamById(teamId);
+    teamBannerSubtitle.textContent = team.subtitle || '';
+    teamBannerTitle.textContent = team.name || '';
+    teamBannerMembers.innerHTML = (team.members || [])
+      .map(m => `<span class="member-chip">★ ${escapeHtml(m)}</span>`)
+      .join('');
+
+    const teamItems = state.items.filter(i => i.teamId === teamId);
+    teamItemsSummary.textContent = `${teamItems.length} article${teamItems.length > 1 ? 's' : ''}`;
+
+    teamItemsContainer.innerHTML = '';
+    if (teamItems.length === 0) {
+      teamItemsContainer.innerHTML = `
+        <div class="empty-state" style="padding: 1.75rem 1rem; border: 1px dashed rgba(255,255,255,0.1); border-radius: var(--radius-md);">
+          <p style="font-size: 0.9rem;">Votre équipe n'a encore rien ajouté. Utilisez le formulaire ci-dessus !</p>
+        </div>
+      `;
+      return;
+    }
+
+    state.aisles.forEach(aisle => {
+      const aisleItems = teamItems
+        .filter(i => i.aisle === aisle.id)
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
+
+      if (aisleItems.length === 0) return;
+
+      const group = document.createElement('div');
+      group.className = 'aisle-group';
+
+      const header = document.createElement('div');
+      header.className = 'aisle-header';
+      header.innerHTML = `
+        <span>${escapeHtml(aisle.label)}</span>
+        <span class="aisle-count">${aisleItems.length}</span>
+      `;
+      group.appendChild(header);
+
+      aisleItems.forEach(item => {
+        group.appendChild(createGroceryRow(item, false));
+      });
+
+      teamItemsContainer.appendChild(group);
+    });
+  }
+
+  function createGroceryRow(item, showTeamBadge) {
+    const row = document.createElement('div');
+    row.className = `grocery-row ${item.checked ? 'is-checked' : ''}`;
+
+    const team = getTeamById(item.teamId);
+
+    row.innerHTML = `
+      <button type="button" class="check-btn ${item.checked ? 'checked' : ''}" title="${item.checked ? 'Décocher' : 'Marquer comme acheté'}">
+        ${item.checked ? '✓' : ''}
+      </button>
+      <div class="item-main">
+        <div class="item-title-line">
+          <span class="item-name">${escapeHtml(item.name)}</span>
+          ${item.quantity ? `<span class="item-qty">${escapeHtml(item.quantity)}</span>` : ''}
+        </div>
+        ${item.note ? `<div class="item-note">${escapeHtml(item.note)}</div>` : ''}
+      </div>
+      ${showTeamBadge ? `<span class="team-badge ${escapeHtml(item.teamId)}">${escapeHtml(team.name)}</span>` : ''}
+      <button type="button" class="btn-icon-del" title="Supprimer cet article">&times;</button>
+    `;
+
+    row.querySelector('.check-btn').addEventListener('click', () => toggleItemChecked(item));
+    row.querySelector('.btn-icon-del').addEventListener('click', () => deleteItem(item.id));
+
+    return row;
+  }
+
+  async function toggleItemChecked(item) {
+    const nextVal = !item.checked;
+    item.checked = nextVal;
+    renderAll();
+
+    try {
+      const res = await fetch(`/api/courses/items/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ checked: nextVal })
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      item.checked = !nextVal;
+      renderAll();
+      showToast('Erreur de synchronisation.');
+    }
+  }
+
+  async function deleteItem(itemId) {
+    const prev = [...state.items];
+    state.items = state.items.filter(i => i.id !== itemId);
+    renderAll();
+
+    try {
+      const res = await fetch(`/api/courses/items/${itemId}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+    } catch {
+      state.items = prev;
+      renderAll();
+      showToast('Impossible de supprimer cet article.');
+    }
+  }
+
+  // Tab switching
+  tabsBar.addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderAll();
+  });
+
+  // Auto-detect aisle while typing product name
+  itemNameInput.addEventListener('input', () => {
+    if (!manualAisleSelected) {
+      itemAisleSelect.value = detectAisle(itemNameInput.value);
+    }
+  });
+
+  itemAisleSelect.addEventListener('change', () => {
+    manualAisleSelected = true;
+  });
+
+  // Single item submit
+  addItemForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = itemNameInput.value.trim();
+    if (!name) return;
+
+    const payload = {
+      teamId: activeTab,
+      name,
+      quantity: itemQtyInput.value.trim(),
+      aisle: itemAisleSelect.value,
+      note: itemNoteInput.value.trim()
+    };
+
+    try {
+      const res = await fetch('/api/courses/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'ajout");
+
+      state.items.push(...data.items);
+      itemNameInput.value = '';
+      itemQtyInput.value = '';
+      itemNoteInput.value = '';
+      manualAisleSelected = false;
+      itemNameInput.focus();
+      renderAll();
+      showToast(`✅ "${name}" ajouté !`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  // Bulk paste handlers
+  btnToggleBulk.addEventListener('click', () => {
+    bulkBox.style.display = bulkBox.style.display === 'none' ? 'block' : 'none';
+    if (bulkBox.style.display === 'block') bulkTextarea.focus();
+  });
+
+  btnCancelBulk.addEventListener('click', () => {
+    bulkBox.style.display = 'none';
+  });
+
+  btnConfirmBulk.addEventListener('click', async () => {
+    const lines = bulkTextarea.value
+      .split('\n')
+      .map(l => l.trim())
+      .filter(Boolean);
+
+    if (lines.length === 0) {
+      showToast('Collez au moins un article.');
+      return;
+    }
+
+    const items = lines.map(line => {
+      // Support formats: "Saumon fumé - 400g" or "Saumon fumé : 400g"
+      let name = line;
+      let quantity = '';
+      const sepMatch = line.match(/^(.+?)\s*[-:]\s*(.+)$/);
+      if (sepMatch) {
+        name = sepMatch[1].trim();
+        quantity = sepMatch[2].trim();
+      }
+      return {
+        teamId: activeTab,
+        name,
+        quantity,
+        aisle: detectAisle(name),
+        note: ''
+      };
+    });
+
+    try {
+      btnConfirmBulk.disabled = true;
+      const res = await fetch('/api/courses/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items })
+      });
+      const data = await res.json();
+      btnConfirmBulk.disabled = false;
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'ajout");
+
+      state.items.push(...data.items);
+      bulkTextarea.value = '';
+      bulkBox.style.display = 'none';
+      renderAll();
+      showToast(`✅ ${data.items.length} article${data.items.length > 1 ? 's' : ''} ajouté${data.items.length > 1 ? 's' : ''} et triés par rayon !`);
+    } catch (err) {
+      btnConfirmBulk.disabled = false;
+      showToast(err.message);
+    }
+  });
+
+  // Filters
+  filterTeamSelect.addEventListener('change', renderCommonView);
+  toggleHideChecked.addEventListener('change', renderCommonView);
+
+  // Copy common list sorted by aisle
+  btnCopyCommon.addEventListener('click', () => {
+    const filterTeam = filterTeamSelect.value;
+    const hideChecked = toggleHideChecked.checked;
+    const visibleItems = state.items.filter(item => {
+      if (filterTeam !== 'all' && item.teamId !== filterTeam) return false;
+      if (hideChecked && item.checked) return false;
+      return true;
+    });
+
+    if (visibleItems.length === 0) {
+      showToast('Aucun article à copier.');
+      return;
+    }
+
+    const lines = ['🍽️ LISTE DE COURSES — UN DÎNER PRESQUE PARFAIT', ''];
+    state.aisles.forEach(aisle => {
+      const aisleItems = visibleItems
+        .filter(i => i.aisle === aisle.id)
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
+
+      if (aisleItems.length === 0) return;
+
+      lines.push(aisle.label.toUpperCase());
+      aisleItems.forEach(item => {
+        const team = getTeamById(item.teamId);
+        const qty = item.quantity ? ` (${item.quantity})` : '';
+        const note = item.note ? ` - ${item.note}` : '';
+        const check = item.checked ? '✅' : '⬜';
+        lines.push(`${check} ${item.name}${qty}${note} [${team.name}]`);
+      });
+      lines.push('');
+    });
+
+    navigator.clipboard.writeText(lines.join('\n'));
+    showToast('📋 Liste triée par rayon copiée !');
+  });
+
+  // Uncheck all
+  btnUncheckAll.addEventListener('click', async () => {
+    if (!state.items.some(i => i.checked)) {
+      showToast('Aucun article coché.');
+      return;
+    }
+    if (!confirm('Tout décocher pour recommencer les courses ?')) return;
+
+    try {
+      const res = await fetch('/api/courses/uncheck-all', { method: 'POST' });
+      if (!res.ok) throw new Error();
+      state.items.forEach(i => { i.checked = false; });
+      renderAll();
+      showToast('↩️ Tous les articles ont été décochés.');
+    } catch {
+      showToast('Erreur lors de la réinitialisation.');
+    }
+  });
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function showToast(message) {
+    const existing = document.querySelector('.toast');
+    if (existing) existing.remove();
+
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transition = 'opacity 0.3s ease';
+      setTimeout(() => toast.remove(), 300);
+    }, 2800);
+  }
+
+  // Periodic sync while shopping
+  setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      loadCourses();
+    }
+  }, 10000);
+
+  loadCourses();
+})();

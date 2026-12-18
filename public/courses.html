@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Un Dîner Presque Parfait 🍽️ - Liste de Courses Commune</title>
+  <meta name="description" content="Liste de courses partagée par équipe et triée par rayon — Édition Spéciale : L'Orgie de Treffort.">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.65rem;
+      margin-bottom: 1.75rem;
+    }
+
+    @media (max-width: 720px) {
+      .tabs-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .tab-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      padding: 0.85rem 0.75rem;
+      background: rgba(18, 25, 43, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-md);
+      color: var(--text-secondary);
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+
+    .tab-btn:hover {
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #fff;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(220, 38, 38, 0.12));
+      border-color: var(--gold-400);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(245, 158, 11, 0.2);
+    }
+
+    .tab-title {
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .tab-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .tab-btn.active .tab-meta {
+      color: var(--gold-300);
+    }
+
+    .team-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 1.1rem 1.35rem;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      border-radius: var(--radius-lg);
+      margin-bottom: 1.5rem;
+    }
+
+    .member-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.4rem;
+    }
+
+    .member-chip {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.2rem 0.65rem;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    .add-item-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1.5fr;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    @media (max-width: 700px) {
+      .add-item-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .aisle-group {
+      margin-bottom: 1.5rem;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .aisle-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.85rem 1.2rem;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--gold-300);
+    }
+
+    .aisle-count {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.07);
+      padding: 0.15rem 0.6rem;
+      border-radius: 9999px;
+    }
+
+    .grocery-row {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      padding: 0.8rem 1.2rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      transition: background 0.15s ease;
+    }
+
+    .grocery-row:last-child {
+      border-bottom: none;
+    }
+
+    .grocery-row:hover {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .grocery-row.is-checked {
+      opacity: 0.52;
+    }
+
+    .grocery-row.is-checked .item-name {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .check-btn {
+      width: 24px;
+      height: 24px;
+      min-width: 24px;
+      border-radius: 7px;
+      border: 2px solid rgba(245, 158, 11, 0.5);
+      background: rgba(10, 14, 23, 0.6);
+      color: #000;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 800;
+      transition: all 0.15s ease;
+    }
+
+    .check-btn.checked {
+      background: var(--emerald-500);
+      border-color: var(--emerald-400);
+      color: #fff;
+    }
+
+    .item-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-title-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .item-name {
+      font-weight: 600;
+      font-size: 0.98rem;
+      color: #fff;
+    }
+
+    .item-qty {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.12rem 0.55rem;
+      border-radius: 9999px;
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--gold-300);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+    }
+
+    .item-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.15rem;
+    }
+
+    .team-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.2rem 0.6rem;
+      border-radius: 9999px;
+      white-space: nowrap;
+    }
+
+    .team-badge.team1 {
+      background: rgba(251, 191, 36, 0.15);
+      color: #fde68a;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+
+    .team-badge.team2 {
+      background: rgba(52, 211, 153, 0.15);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .team-badge.team3 {
+      background: rgba(248, 113, 113, 0.15);
+      color: #fca5a5;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+
+    .btn-icon-del {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1.15rem;
+      padding: 0.25rem 0.4rem;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-icon-del:hover {
+      color: var(--red-500);
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 2.5rem 1rem;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="brand-badge">🍽️ Édition Spéciale : L'Orgie de Treffort</div>
+      <h1 class="app-title">Un Dîner Presque Parfait</h1>
+      <p class="app-subtitle">
+        Chaque équipe ajoute sa liste de courses, puis retrouvez la <strong>liste commune triée par rayon</strong> pour faire le plein facilement.
+      </p>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs-bar" id="tabs-bar">
+      <button type="button" class="tab-btn active" data-tab="common">
+        <span class="tab-title">🛒 Liste Commune</span>
+        <span class="tab-meta" id="tab-count-common">0 article</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="team1">
+        <span class="tab-title">🥂 01 Janv. Soir</span>
+        <span class="tab-meta" id="tab-count-team1">0 article</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="team2">
+        <span class="tab-title">🍽️ 02 Janv. Midi</span>
+        <span class="tab-meta" id="tab-count-team2">0 article</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="team3">
+        <span class="tab-title">🕯️ 02 Janv. Soir</span>
+        <span class="tab-meta" id="tab-count-team3">0 article</span>
+      </button>
+    </nav>
+
+    <main class="glass-panel">
+      <!-- VIEW 1: COMMON LIST SORTED BY AISLE -->
+      <section id="view-common">
+        <div class="progress-container" style="margin-top: 0;">
+          <div class="progress-labels">
+            <span style="color: var(--text-secondary);">Progression des courses</span>
+            <span id="courses-progress-label" style="color: var(--gold-400);">0 / 0 dans le caddie</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="courses-progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="toolbar-row">
+          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+            <select id="filter-team-select" class="exclusion-select" style="padding: 0.45rem 0.75rem;">
+              <option value="all">Toutes les équipes</option>
+              <option value="team1">🥂 01 Janv. Soir</option>
+              <option value="team2">🍽️ 02 Janv. Midi</option>
+              <option value="team3">🕯️ 02 Janv. Soir</option>
+            </select>
+            <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--text-secondary); cursor: pointer;">
+              <input type="checkbox" id="toggle-hide-checked">
+              Masquer les cochés
+            </label>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+            <button type="button" id="btn-copy-common" class="btn btn-gold btn-sm">
+              📋 Copier par rayon
+            </button>
+            <button type="button" id="btn-uncheck-all" class="btn btn-secondary btn-sm">
+              ↩️ Tout décocher
+            </button>
+          </div>
+        </div>
+
+        <div id="common-aisles-container"></div>
+      </section>
+
+      <!-- VIEW 2: TEAM ENTRY & LIST -->
+      <section id="view-team" style="display: none;">
+        <div class="team-banner">
+          <div>
+            <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gold-400); font-weight: 700;" id="team-banner-subtitle"></div>
+            <h2 style="font-family: 'Playfair Display', Georgia, serif; font-size: 1.6rem; font-weight: 800;" id="team-banner-title"></h2>
+            <div class="member-chips" id="team-banner-members"></div>
+          </div>
+          <button type="button" id="btn-toggle-bulk-courses" class="btn btn-secondary btn-sm">
+            📋 Coller une liste
+          </button>
+        </div>
+
+        <!-- Single item form -->
+        <form id="add-item-form" style="margin-bottom: 1.5rem;">
+          <div class="add-item-grid">
+            <div>
+              <label class="form-label" for="item-name-input" style="font-size: 0.82rem;">Article / Ingrédient</label>
+              <input type="text" id="item-name-input" class="form-input" placeholder="Ex: Crème fraîche, Saumon..." required autocomplete="off">
+            </div>
+            <div>
+              <label class="form-label" for="item-qty-input" style="font-size: 0.82rem;">Quantité <span class="optional">(opt.)</span></label>
+              <input type="text" id="item-qty-input" class="form-input" placeholder="Ex: 500g, 2 pots...">
+            </div>
+            <div>
+              <label class="form-label" for="item-aisle-select" style="font-size: 0.82rem;">Rayon</label>
+              <select id="item-aisle-select" class="form-input" style="padding: 0.85rem 0.9rem;"></select>
+            </div>
+          </div>
+          <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+            <input type="text" id="item-note-input" class="form-input" style="flex: 1; min-width: 200px;" placeholder="Précision optionnelle (ex: bio, sans gluten, pour l'entrée...)">
+            <button type="submit" class="btn btn-gold">
+              + Ajouter à ma liste
+            </button>
+          </div>
+        </form>
+
+        <!-- Bulk paste form (hidden by default) -->
+        <div id="bulk-courses-box" style="display: none; margin-bottom: 1.5rem; padding: 1rem; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: var(--radius-md);">
+          <label class="form-label">Coller plusieurs articles (un par ligne)</label>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.6rem;">
+            Astuce : vous pouvez indiquer la quantité avec un tiret ou deux points (ex: <code>Saumon fumé - 400g</code>). Le rayon est détecté automatiquement !
+          </p>
+          <textarea id="bulk-courses-textarea" class="form-textarea" rows="5" placeholder="Saumon fumé - 400g&#10;Crème fraîche - 2 pots&#10;Citrons - 4&#10;Champagne - 2 bouteilles"></textarea>
+          <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem;">
+            <button type="button" id="btn-confirm-bulk-courses" class="btn btn-gold btn-sm">Ajouter toute la liste</button>
+            <button type="button" id="btn-cancel-bulk-courses" class="btn btn-secondary btn-sm">Annuler</button>
+          </div>
+        </div>
+
+        <!-- Team items -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+          <h3 style="font-size: 1.05rem; font-weight: 700;">Articles de l'équipe</h3>
+          <span style="font-size: 0.82rem; color: var(--text-muted);" id="team-items-summary">0 article</span>
+        </div>
+        <div id="team-items-container"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/snow.js"></script>
+  <script src="/js/courses.js"></script>
+</body>
+</html>

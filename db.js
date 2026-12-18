@@ -50,6 +50,17 @@ if (isVercelKv) {
       opened_token TEXT,
       FOREIGN KEY(event_id) REFERENCES events(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS grocery_items (
+      id TEXT PRIMARY KEY,
+      team_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      quantity TEXT DEFAULT '',
+      aisle TEXT NOT NULL,
+      note TEXT DEFAULT '',
+      checked INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
   `);
 
   try {
@@ -554,4 +565,207 @@ export async function deleteEvent(eventId, adminToken) {
   sqliteDb.prepare('DELETE FROM participants WHERE event_id = ?').run(eventId);
   sqliteDb.prepare('DELETE FROM events WHERE id = ?').run(eventId);
   return { success: true };
+}
+
+// ============================================================================
+// Hidden Feature: Un Dîner Presque Parfait — Courses par équipe & par rayon
+// ============================================================================
+
+export const DINER_TEAMS = [
+  {
+    id: 'team1',
+    name: '01 Janvier — Soir',
+    subtitle: 'Dîner du Nouvel An',
+    members: ['Agathe', 'Clémence', 'Mélodie', 'Sacha'],
+    color: '#fbbf24'
+  },
+  {
+    id: 'team2',
+    name: '02 Janvier — Midi',
+    subtitle: 'Déjeuner de Fête',
+    members: ['Camille', 'Coralie', 'David', 'Ambrine'],
+    color: '#34d399'
+  },
+  {
+    id: 'team3',
+    name: '02 Janvier — Soir',
+    subtitle: 'Dîner de Clôture',
+    members: ['Manon', 'Lucas', 'Simon'],
+    color: '#f87171'
+  }
+];
+
+export const GROCERY_AISLES = [
+  { id: 'fruits_legumes', label: '🥬 Fruits & Légumes' },
+  { id: 'boucherie', label: '🥩 Boucherie & Charcuterie' },
+  { id: 'poissonnerie', label: '🐟 Poissonnerie & Fruits de mer' },
+  { id: 'cremerie', label: '🧀 Crémerie, Fromages & Œufs' },
+  { id: 'boulangerie', label: '🥖 Boulangerie & Pâtisserie' },
+  { id: 'epicerie_salee', label: '🥫 Épicerie salée & Condiments' },
+  { id: 'epicerie_sucree', label: '🍫 Épicerie sucrée & Petit-déj' },
+  { id: 'surgeles', label: '❄️ Surgelés' },
+  { id: 'boissons', label: '🍾 Boissons, Vins & Alcools' },
+  { id: 'divers', label: '🧻 Maison, Hygiène & Divers' }
+];
+
+const GROCERY_KV_KEY = 'diner:treffort:courses';
+const VALID_TEAM_IDS = new Set(DINER_TEAMS.map(t => t.id));
+const VALID_AISLE_IDS = new Set(GROCERY_AISLES.map(a => a.id));
+
+function normalizeGroceryRow(row) {
+  return {
+    id: row.id,
+    teamId: row.team_id ?? row.teamId,
+    name: row.name,
+    quantity: row.quantity || '',
+    aisle: VALID_AISLE_IDS.has(row.aisle) ? row.aisle : 'divers',
+    note: row.note || '',
+    checked: Boolean(row.checked),
+    createdAt: row.created_at ?? row.createdAt
+  };
+}
+
+export async function getGroceryItems() {
+  if (isVercelKv) {
+    const raw = await redisClient.get(GROCERY_KV_KEY);
+    if (!raw) return [];
+    const list = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return Array.isArray(list) ? list.map(normalizeGroceryRow) : [];
+  }
+
+  const rows = sqliteDb
+    .prepare('SELECT * FROM grocery_items ORDER BY created_at ASC')
+    .all();
+  return rows.map(normalizeGroceryRow);
+}
+
+export async function addGroceryItems(rawItems) {
+  const list = Array.isArray(rawItems) ? rawItems : [rawItems];
+  const now = new Date().toISOString();
+  const created = [];
+
+  for (const item of list) {
+    const name = String(item?.name || '').trim();
+    if (!name) continue;
+    const teamId = VALID_TEAM_IDS.has(item?.teamId) ? item.teamId : 'team1';
+    const aisle = VALID_AISLE_IDS.has(item?.aisle) ? item.aisle : 'divers';
+    const quantity = String(item?.quantity || '').trim();
+    const note = String(item?.note || '').trim();
+
+    created.push({
+      id: crypto.randomBytes(6).toString('hex'),
+      teamId,
+      name,
+      quantity,
+      aisle,
+      note,
+      checked: false,
+      createdAt: now
+    });
+  }
+
+  if (created.length === 0) {
+    throw new Error('Veuillez saisir au moins un article.');
+  }
+
+  if (isVercelKv) {
+    const existing = await getGroceryItems();
+    const next = [...existing, ...created];
+    await redisClient.set(GROCERY_KV_KEY, JSON.stringify(next), {
+      ex: 60 * 60 * 24 * 120
+    });
+    return created;
+  }
+
+  const insertStmt = sqliteDb.prepare(`
+    INSERT INTO grocery_items (id, team_id, name, quantity, aisle, note, checked, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+  `);
+  for (const item of created) {
+    insertStmt.run(item.id, item.teamId, item.name, item.quantity, item.aisle, item.note, item.createdAt);
+  }
+  return created;
+}
+
+export async function updateGroceryItem(itemId, updates = {}) {
+  if (isVercelKv) {
+    const items = await getGroceryItems();
+    const idx = items.findIndex(i => i.id === itemId);
+    if (idx === -1) return null;
+
+    const current = items[idx];
+    const updated = {
+      ...current,
+      name: updates.name !== undefined ? String(updates.name).trim() || current.name : current.name,
+      quantity: updates.quantity !== undefined ? String(updates.quantity).trim() : current.quantity,
+      aisle: updates.aisle !== undefined && VALID_AISLE_IDS.has(updates.aisle) ? updates.aisle : current.aisle,
+      note: updates.note !== undefined ? String(updates.note).trim() : current.note,
+      teamId: updates.teamId !== undefined && VALID_TEAM_IDS.has(updates.teamId) ? updates.teamId : current.teamId,
+      checked: updates.checked !== undefined ? Boolean(updates.checked) : current.checked
+    };
+    items[idx] = updated;
+    await redisClient.set(GROCERY_KV_KEY, JSON.stringify(items), {
+      ex: 60 * 60 * 24 * 120
+    });
+    return updated;
+  }
+
+  const existing = sqliteDb.prepare('SELECT * FROM grocery_items WHERE id = ?').get(itemId);
+  if (!existing) return null;
+
+  const current = normalizeGroceryRow(existing);
+  const updated = {
+    ...current,
+    name: updates.name !== undefined ? String(updates.name).trim() || current.name : current.name,
+    quantity: updates.quantity !== undefined ? String(updates.quantity).trim() : current.quantity,
+    aisle: updates.aisle !== undefined && VALID_AISLE_IDS.has(updates.aisle) ? updates.aisle : current.aisle,
+    note: updates.note !== undefined ? String(updates.note).trim() : current.note,
+    teamId: updates.teamId !== undefined && VALID_TEAM_IDS.has(updates.teamId) ? updates.teamId : current.teamId,
+    checked: updates.checked !== undefined ? Boolean(updates.checked) : current.checked
+  };
+
+  sqliteDb.prepare(`
+    UPDATE grocery_items
+    SET team_id = ?, name = ?, quantity = ?, aisle = ?, note = ?, checked = ?
+    WHERE id = ?
+  `).run(
+    updated.teamId,
+    updated.name,
+    updated.quantity,
+    updated.aisle,
+    updated.note,
+    updated.checked ? 1 : 0,
+    itemId
+  );
+
+  return updated;
+}
+
+export async function deleteGroceryItem(itemId) {
+  if (isVercelKv) {
+    const items = await getGroceryItems();
+    const filtered = items.filter(i => i.id !== itemId);
+    if (filtered.length === items.length) return false;
+    await redisClient.set(GROCERY_KV_KEY, JSON.stringify(filtered), {
+      ex: 60 * 60 * 24 * 120
+    });
+    return true;
+  }
+
+  const info = sqliteDb.prepare('DELETE FROM grocery_items WHERE id = ?').run(itemId);
+  return info.changes > 0;
+}
+
+export async function uncheckAllGroceryItems() {
+  if (isVercelKv) {
+    const items = await getGroceryItems();
+    const updated = items.map(i => ({ ...i, checked: false }));
+    await redisClient.set(GROCERY_KV_KEY, JSON.stringify(updated), {
+      ex: 60 * 60 * 24 * 120
+    });
+    return true;
+  }
+
+  sqliteDb.prepare('UPDATE grocery_items SET checked = 0').run();
+  return true;
 }

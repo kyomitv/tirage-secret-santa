@@ -10,6 +10,10 @@
       "destination": "/admin.html"
     },
     {
+      "source": "/courses",
+      "destination": "/courses.html"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index.js"
     }

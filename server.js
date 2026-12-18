@@ -9,7 +9,14 @@ import {
   resetParticipant,
   resetAllOpenings,
   rerollDraw,
-  deleteEvent
+  deleteEvent,
+  DINER_TEAMS,
+  GROCERY_AISLES,
+  getGroceryItems,
+  addGroceryItems,
+  updateGroceryItem,
+  deleteGroceryItem,
+  uncheckAllGroceryItems
 } from './db.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -26,6 +33,10 @@ app.get('/admin/:id', (req, res) => {
 
 app.get('/draw/:id', (req, res) => {
   res.sendFile(join(__dirname, 'public', 'draw.html'));
+});
+
+app.get('/courses', (req, res) => {
+  res.sendFile(join(__dirname, 'public', 'courses.html'));
 });
 
 // API Routes
@@ -116,6 +127,66 @@ app.post('/api/events/:id/admin/reset', async (req, res) => {
   }
 });
 
+// ============================================================================
+// Hidden Feature API: Un Dîner Presque Parfait — Courses
+// ============================================================================
+
+app.get('/api/courses', async (req, res) => {
+  try {
+    const items = await getGroceryItems();
+    res.json({
+      teams: DINER_TEAMS,
+      aisles: GROCERY_AISLES,
+      items
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/courses/items', async (req, res) => {
+  try {
+    const payload = req.body.items || req.body;
+    const created = await addGroceryItems(payload);
+    res.json({ items: created });
+  } catch (err) {
+    res.status(400).json({ error: err.message || "Erreur lors de l'ajout." });
+  }
+});
+
+app.patch('/api/courses/items/:itemId', async (req, res) => {
+  try {
+    const updated = await updateGroceryItem(req.params.itemId, req.body);
+    if (!updated) {
+      return res.status(404).json({ error: 'Article introuvable.' });
+    }
+    res.json({ item: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/courses/items/:itemId', async (req, res) => {
+  try {
+    const deleted = await deleteGroceryItem(req.params.itemId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Article introuvable.' });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/courses/uncheck-all', async (req, res) => {
+  try {
+    await uncheckAllGroceryItems();
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/events/:id/admin/reset-all', async (req, res) => {
   try {
     const { adminToken } = req.body;
@@ -128,6 +199,66 @@ app.post('/api/events/:id/admin/reset-all', async (req, res) => {
       return res.status(result.status || 400).json({ error: result.message });
     }
 
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================================
+// Hidden Feature API: Un Dîner Presque Parfait — Courses
+// ============================================================================
+
+app.get('/api/courses', async (req, res) => {
+  try {
+    const items = await getGroceryItems();
+    res.json({
+      teams: DINER_TEAMS,
+      aisles: GROCERY_AISLES,
+      items
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/courses/items', async (req, res) => {
+  try {
+    const payload = req.body.items || req.body;
+    const created = await addGroceryItems(payload);
+    res.json({ items: created });
+  } catch (err) {
+    res.status(400).json({ error: err.message || "Erreur lors de l'ajout." });
+  }
+});
+
+app.patch('/api/courses/items/:itemId', async (req, res) => {
+  try {
+    const updated = await updateGroceryItem(req.params.itemId, req.body);
+    if (!updated) {
+      return res.status(404).json({ error: 'Article introuvable.' });
+    }
+    res.json({ item: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/courses/items/:itemId', async (req, res) => {
+  try {
+    const deleted = await deleteGroceryItem(req.params.itemId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Article introuvable.' });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/courses/uncheck-all', async (req, res) => {
+  try {
+    await uncheckAllGroceryItems();
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -152,6 +283,66 @@ app.post('/api/events/:id/admin/reroll', async (req, res) => {
   }
 });
 
+// ============================================================================
+// Hidden Feature API: Un Dîner Presque Parfait — Courses
+// ============================================================================
+
+app.get('/api/courses', async (req, res) => {
+  try {
+    const items = await getGroceryItems();
+    res.json({
+      teams: DINER_TEAMS,
+      aisles: GROCERY_AISLES,
+      items
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/courses/items', async (req, res) => {
+  try {
+    const payload = req.body.items || req.body;
+    const created = await addGroceryItems(payload);
+    res.json({ items: created });
+  } catch (err) {
+    res.status(400).json({ error: err.message || "Erreur lors de l'ajout." });
+  }
+});
+
+app.patch('/api/courses/items/:itemId', async (req, res) => {
+  try {
+    const updated = await updateGroceryItem(req.params.itemId, req.body);
+    if (!updated) {
+      return res.status(404).json({ error: 'Article introuvable.' });
+    }
+    res.json({ item: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/courses/items/:itemId', async (req, res) => {
+  try {
+    const deleted = await deleteGroceryItem(req.params.itemId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Article introuvable.' });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/courses/uncheck-all', async (req, res) => {
+  try {
+    await uncheckAllGroceryItems();
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.delete('/api/events/:id', async (req, res) => {
   try {
     const { adminToken } = req.body;
@@ -164,6 +355,66 @@ app.delete('/api/events/:id', async (req, res) => {
       return res.status(result.status || 400).json({ error: result.message });
     }
 
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================================
+// Hidden Feature API: Un Dîner Presque Parfait — Courses
+// ============================================================================
+
+app.get('/api/courses', async (req, res) => {
+  try {
+    const items = await getGroceryItems();
+    res.json({
+      teams: DINER_TEAMS,
+      aisles: GROCERY_AISLES,
+      items
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/courses/items', async (req, res) => {
+  try {
+    const payload = req.body.items || req.body;
+    const created = await addGroceryItems(payload);
+    res.json({ items: created });
+  } catch (err) {
+    res.status(400).json({ error: err.message || "Erreur lors de l'ajout." });
+  }
+});
+
+app.patch('/api/courses/items/:itemId', async (req, res) => {
+  try {
+    const updated = await updateGroceryItem(req.params.itemId, req.body);
+    if (!updated) {
+      return res.status(404).json({ error: 'Article introuvable.' });
+    }
+    res.json({ item: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/courses/items/:itemId', async (req, res) => {
+  try {
+    const deleted = await deleteGroceryItem(req.params.itemId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Article introuvable.' });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/courses/uncheck-all', async (req, res) => {
+  try {
+    await uncheckAllGroceryItems();
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
